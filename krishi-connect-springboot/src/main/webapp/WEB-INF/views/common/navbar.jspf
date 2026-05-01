@@ -1,0 +1,44 @@
+<%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%--
+  navbar.jspf — Shared Navigation Bar (JSP Fragment)
+  Include in any page with:  <%@ include file="/WEB-INF/views/common/navbar.jspf" %>
+
+  Uses JSTL <c:if> tags to conditionally show links based on session role.
+  ${sessionScope.loggedUser} accesses the User object stored via HttpSession.
+--%>
+<nav class="navbar">
+    <div class="navbar-brand">
+        <span>&#127807;</span>
+        <a href="${pageContext.request.contextPath}/" class="brand-name">Krishi Connect</a>
+        <span class="tagline">India's Farmer Marketplace</span>
+    </div>
+
+    <div class="navbar-links">
+        <a href="${pageContext.request.contextPath}/products" class="nav-link">Browse Products</a>
+
+        <%-- Show farmer links when role == FARMER --%>
+        <c:if test="${sessionScope.loggedUser != null and sessionScope.loggedUser.role.name() == 'FARMER'}">
+            <a href="${pageContext.request.contextPath}/farmer/dashboard" class="nav-link">My Dashboard</a>
+            <a href="${pageContext.request.contextPath}/farmer/products/add" class="btn btn-primary btn-sm">+ Add Product</a>
+        </c:if>
+
+        <%-- Show buyer links when role == BUYER --%>
+        <c:if test="${sessionScope.loggedUser != null and sessionScope.loggedUser.role.name() == 'BUYER'}">
+            <a href="${pageContext.request.contextPath}/buyer/dashboard" class="nav-link">Dashboard</a>
+            <a href="${pageContext.request.contextPath}/buyer/orders" class="nav-link">My Orders</a>
+        </c:if>
+
+        <%-- Guest links --%>
+        <c:if test="${sessionScope.loggedUser == null}">
+            <a href="${pageContext.request.contextPath}/login" class="nav-link">Login</a>
+            <a href="${pageContext.request.contextPath}/register" class="btn btn-primary btn-sm">Register Free</a>
+        </c:if>
+
+        <%-- Logged-in user info + logout --%>
+        <c:if test="${sessionScope.loggedUser != null}">
+            <span class="user-name">&#128100; <c:out value="${sessionScope.loggedUser.name}"/></span>
+            <a href="${pageContext.request.contextPath}/logout" class="btn btn-outline btn-sm">Logout</a>
+        </c:if>
+    </div>
+</nav>

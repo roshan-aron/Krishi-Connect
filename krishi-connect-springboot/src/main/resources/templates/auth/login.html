@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — Krishi Connect</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+
+<!--
+  login.html — Thymeleaf View
+  Rendered by AuthController.showLoginForm() on GET /login
+  Form data sent to AuthController.processLogin() on POST /login
+-->
+<div class="auth-page">
+
+    <!-- LEFT PANEL — branding -->
+    <div class="auth-left">
+        <div class="auth-left-content">
+            <div class="auth-brand">
+                <span class="logo-icon-lg">🌾</span>
+                <div>
+                    <h2>Krishi Connect</h2>
+                    <p>India's Farmer Marketplace</p>
+                </div>
+            </div>
+            <h1>Grow More,<br>Earn More</h1>
+            <p class="auth-left-desc">
+                Join thousands of farmers selling directly to buyers across India —
+                no middlemen, better prices.
+            </p>
+            <ul class="auth-features">
+                <li>⚡ AI-powered crop grading (Grade A/B/C)</li>
+                <li>🛡️ Land document AI verification</li>
+                <li>📈 Live market prices across India</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- RIGHT PANEL — login form -->
+    <div class="auth-right">
+        <div class="auth-form-card">
+            <h2>Welcome back</h2>
+            <p class="auth-subtitle">Sign in to your account</p>
+
+            <!-- Flash error message from redirect -->
+            <div class="alert alert-error" th:if="${error}" th:text="${error}"></div>
+            <div class="alert alert-success" th:if="${success}" th:text="${success}"></div>
+
+            <!-- Role Toggle Tabs -->
+            <div class="role-tabs">
+                <!--
+                  Thymeleaf th:classappend — adds "active" class when role == "farmer"
+                  th:href — generates correct URL with query param
+                -->
+                <a th:href="@{/login(role=farmer)}"
+                   th:classappend="${role == 'farmer'} ? ' active' : ''"
+                   class="role-tab">🌾 Farmer</a>
+                <a th:href="@{/login(role=buyer)}"
+                   th:classappend="${role == 'buyer'} ? ' active' : ''"
+                   class="role-tab">🛒 Buyer</a>
+            </div>
+
+            <!--
+              Login Form
+              action="/login" — sends POST to AuthController.processLogin()
+              method="post"   — required for form submission
+              th:action       — Thymeleaf URL helper (handles context path)
+            -->
+            <form th:action="@{/login}" method="post" class="auth-form">
+
+                <!-- Hidden input sends the selected role to the controller -->
+                <input type="hidden" name="role" th:value="${role}">
+
+                <div class="form-group">
+                    <label for="phone">📱 Phone Number</label>
+                    <input type="tel" id="phone" name="phone"
+                           placeholder="Enter 10-digit phone number"
+                           maxlength="10" required class="form-control">
+                </div>
+
+                <div class="form-group">
+                    <label for="password">🔒 Password</label>
+                    <input type="password" id="password" name="password"
+                           placeholder="Enter your password"
+                           required class="form-control">
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block">
+                    Sign In →
+                </button>
+            </form>
+
+            <p class="auth-switch">
+                Don't have an account?
+                <a th:href="@{/register(role=${role})}">Sign up free</a>
+            </p>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>
