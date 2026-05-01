@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import Navbar from "@/components/Navbar";
 import { DEMO_FARMER_PROFILES } from "@/lib/db";
+import LocationAutocomplete from "@/components/LocationAutocomplete";
 import {
-  Shield, Upload, CheckCircle, Clock, XCircle, MapPin,
+  Shield, Upload, CheckCircle, Clock, XCircle,
   Scaling, Sprout, Save, Camera, Zap, AlertTriangle, X, ImagePlus,
   User, Leaf,
 } from "lucide-react";
@@ -129,7 +130,7 @@ export default function FarmerProfile() {
   const gradeTextColor = (g: Grade) => g === "A" ? "text-green-700" : g === "B" ? "text-yellow-700" : "text-red-700";
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-white">
       <Navbar />
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
         {/* Page header */}
@@ -220,10 +221,12 @@ export default function FarmerProfile() {
                   <input value={user.phone} readOnly className="w-full px-4 py-3 border border-gray-100 rounded-xl bg-gray-50 text-sm text-gray-500" />
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-gray-700 block mb-1.5 flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />Village</label>
-                  <input value={profile.village} onChange={(e) => setProfile({ ...profile, village: e.target.value })}
-                    placeholder="Your village name"
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-400 text-sm" />
+                  <LocationAutocomplete
+                    label="Village / City"
+                    value={profile.village}
+                    onChange={(v) => setProfile({ ...profile, village: v })}
+                    placeholder="e.g. Nashik, Maharashtra"
+                  />
                 </div>
                 <div>
                   <label className="text-sm font-medium text-gray-700 block mb-1.5">State</label>

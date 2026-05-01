@@ -4,10 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useLang } from "@/lib/lang-context";
-import { LANGUAGES } from "@/lib/i18n";
+import { LANGUAGES, t } from "@/lib/i18n";
 import {
   Sprout, LayoutDashboard, Package, ShoppingCart, TrendingUp,
-  FileText, MessageCircle, User, LogOut, Menu, X, Bell, Globe, Plus,
+  FileText, MessageCircle, User, LogOut, Menu, X, Bell, Globe, Plus, Zap,
 } from "lucide-react";
 
 export default function Navbar() {
@@ -25,21 +25,22 @@ export default function Navbar() {
 
   // ---- FARMER LINKS: sell-side only, no buy links ----
   const farmerLinks = [
-    { href: "/farmer/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/farmer/products/add", label: "Add Product", icon: Plus },
-    { href: "/farmer/profile", label: "Profile & AI Tools", icon: User },
-    { href: "/market-prices", label: "Market Prices", icon: TrendingUp },
-    { href: "/schemes", label: "Schemes", icon: FileText },
-    { href: "/chat", label: "Messages", icon: MessageCircle },
+    { href: "/farmer/dashboard", label: t(lang, "dashboard"), icon: LayoutDashboard },
+    { href: "/farmer/products/add", label: t(lang, "addProduct"), icon: Plus },
+    { href: "/farmer/grading", label: t(lang, "cropGrading"), icon: Zap },
+    { href: "/farmer/profile", label: t(lang, "profile"), icon: User },
+    { href: "/market-prices", label: t(lang, "marketPrices"), icon: TrendingUp },
+    { href: "/schemes", label: t(lang, "schemes"), icon: FileText },
+    { href: "/chat", label: t(lang, "chat"), icon: MessageCircle },
   ];
 
   // ---- BUYER LINKS: buy-side only, no sell/AI grading links ----
   const buyerLinks = [
-    { href: "/buyer/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/buyer/products", label: "Browse Products", icon: Package },
-    { href: "/buyer/orders", label: "My Orders", icon: ShoppingCart },
-    { href: "/market-prices", label: "Market Prices", icon: TrendingUp },
-    { href: "/chat", label: "Messages", icon: MessageCircle },
+    { href: "/buyer/dashboard", label: t(lang, "dashboard"), icon: LayoutDashboard },
+    { href: "/buyer/products", label: t(lang, "products"), icon: Package },
+    { href: "/buyer/orders", label: t(lang, "orders"), icon: ShoppingCart },
+    { href: "/market-prices", label: t(lang, "marketPrices"), icon: TrendingUp },
+    { href: "/chat", label: t(lang, "chat"), icon: MessageCircle },
   ];
 
   const links = user?.role === "farmer" ? farmerLinks : buyerLinks;
@@ -57,9 +58,9 @@ export default function Navbar() {
               <Sprout className="w-5 h-5 text-white" />
             </div>
             <div>
-              <span className="font-bold text-lg text-green-800 block leading-none">Krishi Connect</span>
+              <span className="font-bold text-lg text-green-800 block leading-none">{t(lang, "appName")}</span>
               <span className="text-xs text-green-600 leading-none font-medium">
-                {user?.role === "farmer" ? "Farmer Portal" : user?.role === "buyer" ? "Buyer Portal" : "India's Farmer Marketplace"}
+                {user?.role === "farmer" ? t(lang, "farmer") + " Portal" : user?.role === "buyer" ? t(lang, "buyer") + " Portal" : t(lang, "tagline")}
               </span>
             </div>
           </Link>
@@ -135,16 +136,16 @@ export default function Navbar() {
                   className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-red-600 hover:bg-red-50 transition-colors"
                 >
                   <LogOut className="w-4 h-4" />
-                  <span className="hidden sm:inline">Logout</span>
+                  <span className="hidden sm:inline">{t(lang, "logout")}</span>
                 </button>
               </>
             ) : (
               <div className="flex items-center gap-2">
                 <Link href="/login" className="px-4 py-2 text-sm font-medium text-green-800 hover:bg-green-50 rounded-lg transition-colors">
-                  Login
+                  {t(lang, "login")}
                 </Link>
                 <Link href="/signup" className="px-4 py-2 text-sm font-semibold text-white bg-green-gradient rounded-lg hover:opacity-90 transition-opacity">
-                  Sign Up
+                  {t(lang, "signup")}
                 </Link>
               </div>
             )}
