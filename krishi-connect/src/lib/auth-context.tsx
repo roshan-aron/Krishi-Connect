@@ -1,73 +1,124 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
-import type { User } from "@/lib/db";
+
+export interface User {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  role: "farmer" | "buyer";
+  location?: string;
+  createdAt: string;
+  avatar?: string;
+}
 
 interface AuthContextType {
   user: User | null;
-  login: (phone: string, password: string, role: "farmer" | "buyer") => Promise<boolean>;
-  signup: (data: Partial<User> & { password: string }) => Promise<boolean>;
+  token: string | null;
+  login: (phone: string, password: string, role: "farmer" | "buyer") => Promise<{ ok: boolean; error?: string }>;
+  signup: (data: { name: string; phone: string; email?: string; password: string; role: "farmer" | "buyer"; location?: string }) => Promise<{ ok: boolean; error?: string }>;
   logout: () => void;
   isLoading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-const STORAGE_KEY = "krishi_user";
+const TOKEN_KEY = "krishi_token";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // On mount: restore session from token
   useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
+    const stored = localStorage.getItem(TOKEN_KEY);
     if (stored) {
-      try { setUser(JSON.parse(stored)); } catch { /* ignore */ }
+      fetch("/api/auth/me", {
+        headers: { Authorization: `Bearer ${stored}` },
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.user) {
+            setUser(data.user);
+            setToken(stored);
+          } else {
+            localStorage.removeItem(TOKEN_KEY);
+          }
+        })
+        .catch(() => localStorage.removeItem(TOKEN_KEY))
+        .finally(() => setIsLoading(false));
+    } else {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   }, []);
 
-  const login = async (phone: string, _password: string, role: "farmer" | "buyer"): Promise<boolean> => {
+  const login = async (
+    phone: string,
+    password: string,
+    role: "farmer" | "buyer"
+  ): Promise<{ ok: boolean; error?: string }> => {
     setIsLoading(true);
-    // Demo: accept any credentials, create a session
-    const demoUser: User = {
-      id: role === "farmer" ? "farmer_1" : "buyer_1",
-      name: role === "farmer" ? "Ramesh Kumar" : "Anil Sharma",
-      phone,
-      role,
-      location: role === "farmer" ? "Nashik, Maharashtra" : "Mumbai, Maharashtra",
-      createdAt: new Date().toISOString(),
-    };
-    setUser(demoUser);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(demoUser));
-    setIsLoading(false);
-    return true;
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone, password, role }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { ok: false, error: data.error || "Login failed." };
+      }
+      setUser(data.user);
+      setToken(data.token);
+      localStorage.setItem(TOKEN_KEY, data.token);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Network error. Please try again." };
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const signup = async (data: Partial<User> & { password: string }): Promise<boolean> => {
+  const signup = async (data: {
+    name: string;
+    phone: string;
+    email?: string;
+    password: string;
+    role: "farmer" | "buyer";
+    location?: string;
+  }): Promise<{ ok: boolean; error?: string }> => {
     setIsLoading(true);
-    const newUser: User = {
-      id: `${data.role}_${Date.now()}`,
-      name: data.name || "New User",
-      phone: data.phone || "",
-      email: data.email,
-      role: data.role || "buyer",
-      location: data.location,
-      createdAt: new Date().toISOString(),
-    };
-    setUser(newUser);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newUser));
-    setIsLoading(false);
-    return true;
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const resData = await res.json();
+      if (!res.ok) {
+        return { ok: false, error: resData.error || "Registration failed." };
+      }
+      setUser(resData.user);
+      setToken(resData.token);
+      localStorage.setItem(TOKEN_KEY, resData.token);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Network error. Please try again." };
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const logout = () => {
     setUser(null);
-    localStorage.removeItem(STORAGE_KEY);
+    setToken(null);
+    localStorage.removeItem(TOKEN_KEY);
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, signup, logout, isLoading }}>
+    <AuthContext.Provider value={{ user, token, login, signup, logout, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

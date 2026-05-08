@@ -1,0 +1,88 @@
+// This is your Prisma schema file for Krishi Connect
+// MySQL database
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String   @unique
+  email     String?
+  password  String
+  role      Role     @default(BUYER)
+  location  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products        Product[]
+  sentMessages    Message[] @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+
+  @@map("users")
+}
+
+model Product {
+  id              String   @id @default(cuid())
+  farmerId        String
+  farmerName      String
+  farmerLocation  String
+  farmerPhone     String
+  name            String
+  category        Category
+  quantity        Float
+  unit            String   @default("kg")
+  price           Float
+  images          String   @db.Text // JSON array of image URLs
+  grade           Grade?
+  description     String?  @db.Text
+  inStock         Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  farmer User @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+
+  @@map("products")
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  fromId    String
+  toId      String
+  fromName  String
+  message   String   @db.Text
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  sender   User @relation("SentMessages", fields: [fromId], references: [id], onDelete: Cascade)
+  receiver User @relation("ReceivedMessages", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@index([fromId, toId])
+  @@index([toId, fromId])
+  @@map("messages")
+}
+
+enum Role {
+  FARMER
+  BUYER
+}
+
+enum Category {
+  VEGETABLES
+  FRUITS
+  GRAINS
+  PULSES
+  OTHERS
+}
+
+enum Grade {
+  A
+  B
+  C
+}

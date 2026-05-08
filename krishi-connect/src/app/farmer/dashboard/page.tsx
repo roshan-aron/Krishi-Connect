@@ -1,29 +1,59 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { useLang } from "@/lib/lang-context";
 import { t } from "@/lib/i18n";
-import { DEMO_PRODUCTS, DEMO_ORDERS, DEMO_FARMER_PROFILES } from "@/lib/db";
 import Navbar from "@/components/Navbar";
 import { motion } from "framer-motion";
-import { Package, ShoppingCart, TrendingUp, Plus, CheckCircle, Clock, AlertCircle, ArrowRight, Zap, Sprout } from "lucide-react";
+import { Package, ShoppingCart, TrendingUp, Plus, ArrowRight, Zap, Sprout, RefreshCw, MapPin } from "lucide-react";
+import Image from "next/image";
+
+interface Product {
+  id: string;
+  name: string;
+  category: string;
+  quantity: number;
+  unit: string;
+  price: number;
+  images: string[];
+  grade: "A" | "B" | "C" | null;
+  inStock: boolean;
+}
 
 const CATEGORY_EMOJI: Record<string, string> = {
   vegetables: "🥬", fruits: "🍎", grains: "🌾", pulses: "🫘", others: "🌿",
 };
 
 export default function FarmerDashboard() {
-  const { user, isLoading } = useAuth();
+  const { user, token, isLoading } = useAuth();
   const { lang } = useLang();
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => { setMounted(true); }, []);
   useEffect(() => {
     if (!isLoading && (!user || user.role !== "farmer")) router.push("/login?role=farmer");
   }, [user, isLoading, router]);
+
+  const fetchProducts = useCallback(async () => {
+    if (!token || !user) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/products?farmerId=${user.id}`);
+      const data = await res.json();
+      setProducts(data.products || []);
+    } catch { /* ignore */ } finally {
+      setLoading(false);
+    }
+  }, [token, user]);
+
+  useEffect(() => {
+    if (user && token) fetchProducts();
+  }, [user, token, fetchProducts]);
 
   if (!mounted || isLoading || !user) {
     return (
@@ -33,29 +63,12 @@ export default function FarmerDashboard() {
     );
   }
 
-  const myProducts = DEMO_PRODUCTS.filter((p) => p.farmerId === user.id || p.farmerId === "farmer_1");
-  const myOrders = DEMO_ORDERS.filter((o) => o.sellerId === user.id || o.sellerId === "farmer_1");
-  const profile = DEMO_FARMER_PROFILES.find((p) => p.userId === user.id || p.userId === "farmer_1");
-  const revenue = myOrders.reduce((sum, o) => sum + o.total, 0);
-
   const stats = [
-    { label: t(lang, "products"), value: myProducts.length, icon: Package, bg: "bg-green-100", color: "text-green-700", light: "bg-green-50" },
-    { label: t(lang, "orders"), value: myOrders.length, icon: ShoppingCart, bg: "bg-blue-100", color: "text-blue-700", light: "bg-blue-50" },
-    { label: "Revenue", value: `₹${revenue.toLocaleString("en-IN")}`, icon: TrendingUp, bg: "bg-purple-100", color: "text-purple-700", light: "bg-purple-50" },
-    {
-      label: t(lang, "landVerification"),
-      value: profile?.landVerified === "verified" ? "Verified ✓" : "Pending",
-      icon: CheckCircle,
-      bg: profile?.landVerified === "verified" ? "bg-green-100" : "bg-amber-100",
-      color: profile?.landVerified === "verified" ? "text-green-700" : "text-amber-600",
-      light: profile?.landVerified === "verified" ? "bg-green-50" : "bg-amber-50",
-    },
+    { label: t(lang, "products"), value: products.length, icon: Package, bg: "bg-green-100", color: "text-green-700" },
+    { label: "Revenue Est.", value: `₹${(products.reduce((s, p) => s + p.price * p.quantity, 0) / 1000).toFixed(1)}K`, icon: TrendingUp, bg: "bg-purple-100", color: "text-purple-700" },
+    { label: "In Stock", value: products.filter((p) => p.inStock).length, icon: ShoppingCart, bg: "bg-blue-100", color: "text-blue-700" },
+    { label: "Grade A", value: products.filter((p) => p.grade === "A").length, icon: Zap, bg: "bg-amber-100", color: "text-amber-700" },
   ];
-
-  const statusColor = (s: string) =>
-    s === "delivered" ? "bg-green-100 text-green-800" :
-    s === "dispatched" ? "bg-blue-100 text-blue-800" :
-    s === "cancelled" ? "bg-red-100 text-red-800" : "bg-yellow-100 text-yellow-800";
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -72,16 +85,22 @@ export default function FarmerDashboard() {
               <h1 className="text-2xl sm:text-3xl font-black text-gray-900">
                 {t(lang, "welcome")}, <span className="text-green-700">{user.name}</span>!
               </h1>
-              <p className="text-gray-500 text-sm mt-0.5">
-                {user.location} &bull; {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
+              <p className="text-gray-500 text-sm mt-0.5 flex items-center gap-1">
+                <MapPin className="w-3 h-3" />
+                {user.location || "India"} • {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
               </p>
             </div>
           </div>
-          <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }}>
-            <Link href="/farmer/products/add" className="flex items-center gap-2 bg-gradient-to-r from-green-600 to-emerald-600 text-white px-5 py-2.5 rounded-xl font-bold hover:from-green-500 hover:to-emerald-500 transition-all shadow-lg shadow-green-200">
-              <Plus className="w-5 h-5" /> {t(lang, "addProduct")}
-            </Link>
-          </motion.div>
+          <div className="flex items-center gap-2">
+            <button onClick={fetchProducts} disabled={loading} className="p-2 border border-gray-200 rounded-xl hover:bg-gray-50 text-gray-500 transition-colors">
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            </button>
+            <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }}>
+              <Link href="/farmer/products/add" className="flex items-center gap-2 bg-gradient-to-r from-green-600 to-emerald-600 text-white px-5 py-2.5 rounded-xl font-bold hover:from-green-500 hover:to-emerald-500 transition-all shadow-lg shadow-green-200">
+                <Plus className="w-5 h-5" /> {t(lang, "addProduct")}
+              </Link>
+            </motion.div>
+          </div>
         </motion.div>
 
         {/* Stats */}
@@ -93,7 +112,7 @@ export default function FarmerDashboard() {
               <div className={`w-11 h-11 rounded-xl ${stat.bg} flex items-center justify-center mb-4`}>
                 <stat.icon className={`w-5 h-5 ${stat.color}`} />
               </div>
-              <p className="text-2xl font-black text-gray-900 mb-1">{stat.value}</p>
+              <p className="text-2xl font-black text-gray-900 mb-1">{loading ? "—" : stat.value}</p>
               <p className="text-gray-500 text-sm">{stat.label}</p>
             </motion.div>
           ))}
@@ -115,7 +134,7 @@ export default function FarmerDashboard() {
         </motion.div>
 
         <div className="grid lg:grid-cols-3 gap-6">
-          {/* Products */}
+          {/* Products List */}
           <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.35 }}
             className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
             <div className="flex items-center justify-between mb-5">
@@ -124,50 +143,69 @@ export default function FarmerDashboard() {
                 + Add New <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
-            <div className="space-y-3">
-              {myProducts.length === 0 ? (
-                <div className="text-center py-12">
-                  <Package className="w-12 h-12 text-gray-200 mx-auto mb-3" />
-                  <p className="text-gray-400 text-sm">{t(lang, "noProducts")}</p>
-                  <Link href="/farmer/products/add" className="text-green-700 text-sm font-bold mt-2 inline-block hover:text-green-600">
-                    + {t(lang, "addProduct")}
-                  </Link>
-                </div>
-              ) : (
-                myProducts.map((product, i) => (
-                  <motion.div key={product.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4 + i * 0.06 }}
-                    whileHover={{ x: 3, backgroundColor: "#f0fdf4" }}
-                    className="flex items-center gap-4 p-3.5 rounded-xl bg-gray-50 hover:bg-green-50 transition-all">
-                    <div className="w-12 h-12 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-2xl shadow-sm flex-shrink-0">
-                      {CATEGORY_EMOJI[product.category]}
+
+            {loading ? (
+              <div className="space-y-3">
+                {[...Array(4)].map((_, i) => (
+                  <div key={i} className="flex items-center gap-4 p-3.5 rounded-xl">
+                    <div className="w-12 h-12 skeleton rounded-xl flex-shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 skeleton rounded w-3/4" />
+                      <div className="h-3 skeleton rounded w-1/2" />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-bold text-gray-900 truncate">{product.name}</p>
-                      <p className="text-sm text-gray-500">{product.quantity} {product.unit} &bull; ₹{product.price}/{product.unit}</p>
-                    </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      {product.grade ? (
-                        <span className={`px-2.5 py-1 rounded-full text-xs font-black ${
-                          product.grade === "A" ? "grade-a" : product.grade === "B" ? "grade-b" : "grade-c"
-                        }`}>Grade {product.grade}</span>
-                      ) : (
-                        <Link href="/farmer/grading" className="text-xs text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 hover:bg-amber-100 font-bold transition-colors">
-                          Grade Now
-                        </Link>
-                      )}
-                      <span className={`text-xs px-2 py-1 rounded-full font-semibold ${product.inStock ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
-                        {product.inStock ? t(lang, "inStock") : t(lang, "outOfStock")}
-                      </span>
-                    </div>
-                  </motion.div>
-                ))
-              )}
-            </div>
+                  </div>
+                ))}
+              </div>
+            ) : products.length === 0 ? (
+              <div className="text-center py-12">
+                <Package className="w-12 h-12 text-gray-200 mx-auto mb-3" />
+                <p className="text-gray-400 text-sm">{t(lang, "noProducts")}</p>
+                <Link href="/farmer/products/add" className="text-green-700 text-sm font-bold mt-2 inline-block hover:text-green-600">
+                  + {t(lang, "addProduct")}
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {products.map((product, i) => {
+                  const hasImg = product.images?.[0];
+                  return (
+                    <motion.div key={product.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4 + i * 0.05 }}
+                      whileHover={{ x: 3, backgroundColor: "#f0fdf4" }}
+                      className="flex items-center gap-4 p-3.5 rounded-xl bg-gray-50 hover:bg-green-50 transition-all">
+                      <div className="w-12 h-12 rounded-xl overflow-hidden border border-gray-100 bg-white flex items-center justify-center text-2xl shadow-sm flex-shrink-0">
+                        {hasImg ? (
+                          <Image src={product.images[0]} alt={product.name} width={48} height={48} className="object-cover w-full h-full" />
+                        ) : (
+                          CATEGORY_EMOJI[product.category]
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-gray-900 truncate">{product.name}</p>
+                        <p className="text-sm text-gray-500">{product.quantity} {product.unit} • ₹{product.price}/{product.unit}</p>
+                      </div>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        {product.grade ? (
+                          <span className={`px-2.5 py-1 rounded-full text-xs font-black ${product.grade === "A" ? "grade-a" : product.grade === "B" ? "grade-b" : "grade-c"}`}>
+                            Grade {product.grade}
+                          </span>
+                        ) : (
+                          <Link href="/farmer/grading" className="text-xs text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 hover:bg-amber-100 font-bold transition-colors">
+                            Grade Now
+                          </Link>
+                        )}
+                        <span className={`text-xs px-2 py-1 rounded-full font-semibold ${product.inStock ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
+                          {product.inStock ? "In Stock" : "Out of Stock"}
+                        </span>
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            )}
           </motion.div>
 
-          {/* Right column */}
+          {/* Quick Actions */}
           <div className="space-y-5">
-            {/* Quick Actions */}
             <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4 }}
               className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
               <h2 className="text-lg font-black text-gray-900 mb-4">Quick Actions</h2>
@@ -191,27 +229,27 @@ export default function FarmerDashboard() {
               </div>
             </motion.div>
 
-            {/* Recent Orders */}
+            {/* Live Activity */}
             <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 }}
               className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-              <h2 className="text-lg font-black text-gray-900 mb-4">Recent {t(lang, "orders")}</h2>
-              <div className="space-y-3">
-                {myOrders.slice(0, 4).map((order, i) => (
-                  <motion.div key={order.id} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 + i * 0.05 }}
-                    className="flex items-center gap-3">
-                    {order.status === "delivered" ? <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" /> :
-                     order.status === "dispatched" ? <Clock className="w-4 h-4 text-blue-600 flex-shrink-0" /> :
-                     <AlertCircle className="w-4 h-4 text-yellow-600 flex-shrink-0" />}
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-gray-900 truncate">{order.productName}</p>
-                      <p className="text-xs text-gray-500">₹{order.total.toLocaleString("en-IN")} &bull; {order.buyerName}</p>
-                    </div>
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-bold capitalize ${statusColor(order.status)}`}>
-                      {order.status}
-                    </span>
-                  </motion.div>
-                ))}
-                {myOrders.length === 0 && <p className="text-sm text-gray-400 text-center py-4">No orders yet</p>}
+              <h2 className="text-lg font-black text-gray-900 mb-4">Your Account</h2>
+              <div className="space-y-3 text-sm">
+                <div className="flex items-center justify-between py-2 border-b border-gray-50">
+                  <span className="text-gray-500">Phone</span>
+                  <span className="font-semibold text-gray-900">{user.phone}</span>
+                </div>
+                <div className="flex items-center justify-between py-2 border-b border-gray-50">
+                  <span className="text-gray-500">Location</span>
+                  <span className="font-semibold text-gray-900 text-right">{user.location || "Not set"}</span>
+                </div>
+                <div className="flex items-center justify-between py-2 border-b border-gray-50">
+                  <span className="text-gray-500">Role</span>
+                  <span className="font-semibold text-green-700 capitalize">✓ {user.role}</span>
+                </div>
+                <div className="flex items-center justify-between py-2">
+                  <span className="text-gray-500">Joined</span>
+                  <span className="font-semibold text-gray-900">{new Date(user.createdAt).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}</span>
+                </div>
               </div>
             </motion.div>
           </div>
